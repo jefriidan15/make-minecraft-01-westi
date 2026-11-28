@@ -2,69 +2,147 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tidebound</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EMBERDEEP — a tidal voxel delve</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #11141b; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
-  #game { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; touch-action: none; }
-  #ui { position: fixed; inset: 0; pointer-events: none; color: #f0e7d3; }
-  #ui:not(.playing) #hotbar, #ui:not(.playing) #help, #ui:not(.playing) #crosshair,
-  #ui:not(.playing) #prompt, #ui:not(.playing) #toast, #ui:not(.playing) #timer,
-  #ui:not(.playing) #air-wrap, #ui:not(.playing) #pearls { opacity: 0; }
-  #ui .panel { position: absolute; background: rgba(10, 16, 24, 0.55); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 8px 10px; backdrop-filter: blur(2px); }
-  #pearls { top: 12px; left: 12px; min-width: 118px; }
-  #tide { top: 12px; right: 12px; min-width: 150px; }
-  #timer { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: rgba(10, 16, 24, 0.55); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 6px 14px; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
-  #air-wrap { top: 78px; left: 12px; min-width: 118px; }
-  #crosshair { position: absolute; top: 50%; left: 50%; width: 14px; height: 14px; transform: translate(-50%, -50%); }
-  #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255, 255, 255, 0.85); }
-  #crosshair::before { left: 6px; top: 0; width: 2px; height: 14px; }
-  #crosshair::after { top: 6px; left: 0; width: 14px; height: 2px; }
-  #prompt { position: absolute; bottom: 118px; left: 50%; transform: translateX(-50%); background: rgba(10, 16, 24, 0.6); padding: 6px 12px; border-radius: 8px; font-size: 14px; }
-  #toast { position: absolute; bottom: 150px; left: 50%; transform: translateX(-50%); background: rgba(10, 16, 24, 0.7); padding: 6px 12px; border-radius: 8px; font-size: 14px; color: #ffe7a0; }
-  #hotbar { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
-  .slot { width: 58px; height: 58px; background: rgba(10, 16, 24, 0.6); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 8px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; }
-  .slot.active { border-color: #ffe7a0; box-shadow: 0 0 0 2px rgba(255, 231, 160, 0.4); }
-  .slot .key { position: absolute; top: 2px; left: 4px; font-size: 10px; opacity: 0.7; }
-  .slot i { width: 18px; height: 18px; border-radius: 3px; margin: 2px 0; }
-  .slot .count { font-size: 12px; font-weight: bold; }
-  #help { position: absolute; bottom: 86px; left: 50%; transform: translateX(-50%); font-size: 11px; opacity: 0.7; white-space: nowrap; }
-  #lockhint { position: absolute; bottom: 118px; right: 16px; font-size: 12px; opacity: 0; transition: opacity 0.2s; }
-  .row { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
-  .row.small { font-size: 11px; opacity: 0.8; margin-top: 2px; }
-  .label { font-size: 10px; letter-spacing: 1.5px; opacity: 0.75; }
-  #tide-gauge { position: relative; height: 6px; background: rgba(255, 255, 255, 0.1); border-radius: 3px; margin: 6px 0 4px; overflow: hidden; }
-  #tide-fill { position: absolute; bottom: 0; left: 0; right: 0; height: 40%; background: linear-gradient(to top, #3a7ca5, #7ec8e3); }
-  #tide-low, #tide-high { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #fff; top: -1px; }
-  #tide-low { left: -2px; }
-  #tide-high { right: -2px; }
-  #air-track { width: 100px; height: 6px; background: rgba(255, 255, 255, 0.1); border-radius: 3px; overflow: hidden; }
-  #air-fill { height: 100%; width: 100%; background: #7ec8e3; transition: width 0.1s; }
-  #air-fill.low { background: #e2745f; }
-  #tint { position: fixed; inset: 0; pointer-events: none; }
-  #tint.under { background: rgba(20, 60, 90, 0.25); }
-  #screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
-  #screen.hidden { display: none; }
-  #screen.show { pointer-events: auto; }
-  .card { background: rgba(8, 14, 22, 0.8); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 16px; padding: 22px 28px; max-width: 470px; text-align: center; color: #f0e7d3; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
-  #screen.left { justify-content: flex-start; padding-left: 90px; }
-  #screen.left .card { margin-left: 0; }
-  .card .eyebrow { font-size: 11px; letter-spacing: 3px; opacity: 0.65; text-transform: uppercase; margin-bottom: 8px; }
-  .card h1 { margin: 0 0 10px; font-size: 34px; letter-spacing: 2px; }
-  .card .lede { font-size: 13px; line-height: 1.45; opacity: 0.85; margin-bottom: 12px; }
-  .card .controls { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; margin: 8px 0 12px; font-size: 11px; opacity: 0.8; }
-  .card .cta { margin-top: 10px; font-size: 14px; color: #ffe7a0; letter-spacing: 1px; }
-  .card .foot { margin-top: 14px; font-size: 11px; opacity: 0.55; }
-  .card .stats { display: flex; gap: 14px; justify-content: center; margin: 12px 0; font-size: 13px; opacity: 0.85; }
-  .card.win h1 { color: #ffe7a0; }
-  .card.lost h1 { color: #e2745f; }
-  .up { color: #7ec8e3; }
-  .down { color: #e2745f; }
+  :root {
+    --ember: #ff8a3c;
+    --ember-deep: #ff4d1f;
+    --crystal: #7ef0ff;
+    --ash: #d9c9bb;
+    --ink: #08060d;
+    --panel: rgba(10, 8, 16, 0.72);
+    --line: rgba(255, 138, 60, 0.28);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #05040a; overflow: hidden; }
+  body { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; color: var(--ash); user-select: none; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 0 #000, 0 0 12px rgba(0,0,0,.8); }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.5), 0 8px 30px rgba(0,0,0,.55);
+    backdrop-filter: blur(3px);
+  }
+  #brand { position: absolute; left: 18px; top: 14px; padding: 9px 13px 10px; min-width: 250px; }
+  #brand .word { font-size: 19px; letter-spacing: 5px; color: #ffd7a8; font-weight: 700; }
+  #brand .word b { color: var(--ember); font-weight: 700; }
+  #brand .sub { font-size: 10px; letter-spacing: 2.4px; color: #9c8b80; margin-top: 2px; }
+  .bar { margin-top: 8px; display: flex; align-items: center; gap: 7px; font-size: 10px; letter-spacing: 1px; }
+  .bar .tag { width: 44px; color: #a9998d; }
+  .bar .track { position: relative; flex: 1; height: 9px; background: #1b1520; border: 1px solid #3a2b33; border-radius: 5px; overflow: hidden; }
+  .bar .fill { position: absolute; inset: 0; width: 100%; transform-origin: left; transition: width .14s linear; }
+  #healthFill { background: linear-gradient(90deg, #b8322c, #ff6a4a); }
+  #heatFill { background: linear-gradient(90deg, #ffb54a, #ff4d1f); width: 0; }
+  .bar .val { width: 34px; text-align: right; color: #e8d6c8; }
+  #stats { position: absolute; right: 18px; top: 14px; width: 236px; padding: 9px 12px 10px; font-size: 11px; }
+  #stats .row { display: flex; justify-content: space-between; align-items: baseline; margin: 2px 0; letter-spacing: .6px; }
+  #stats .k { color: #a9998d; font-size: 10px; letter-spacing: 1.4px; }
+  #stats .v { color: #ffe6c8; }
+  #stats .v i { color: var(--crystal); font-style: normal; }
+  #tideWrap { margin-top: 7px; border-top: 1px solid rgba(255,138,60,.18); padding-top: 6px; }
+  #tideBar { position: relative; height: 10px; background: #1b1216; border: 1px solid #3a2b24; border-radius: 5px; overflow: hidden; }
+  #tideFill { position: absolute; left: 0; top: 0; bottom: 0; width: 30%; background: linear-gradient(90deg, #6b1d10, #ff6a1f); transition: width .2s linear; }
+  #tideBar .peak { position: absolute; top: 0; bottom: 0; width: 2px; background: #ffd28a; right: 12%; opacity: .85; }
+  #tideText { display: flex; justify-content: space-between; font-size: 9.5px; letter-spacing: 1px; color: #c0a698; margin-top: 3px; }
+  #tideText b { color: #ffb066; font-weight: 600; }
+  #cross { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; transform: translate(-50%,-50%); }
+  #cross .h, #cross .v { position: absolute; background: rgba(255, 235, 210, .72); box-shadow: 0 0 4px #000; }
+  #cross .h { left: 50%; top: 50%; width: 14px; height: 1px; transform: translate(-50%,-50%); }
+  #cross .v { left: 50%; top: 50%; width: 1px; height: 14px; transform: translate(-50%,-50%); }
+  #cross .dot { position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; background: var(--ember); border-radius: 50%; transform: translate(-50%,-50%); box-shadow: 0 0 7px var(--ember); }
+  #ring { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; transform: translate(-50%,-50%) rotate(-90deg); opacity: 0; transition: opacity .12s; }
+  #ring circle { fill: none; stroke: var(--crystal); stroke-width: 2.4; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(126,240,255,.7)); }
+  #hotbar { position: absolute; left: 50%; bottom: 58px; transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; }
+  .slot { width: 54px; height: 50px; border: 1px solid rgba(255,255,255,.14); border-radius: 4px; position: relative; background: rgba(20,16,26,.75); }
+  .slot .num { position: absolute; left: 4px; top: 2px; font-size: 9px; color: #8d7f78; }
+  .slot .sw { position: absolute; left: 7px; right: 7px; top: 14px; bottom: 7px; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.5); }
+  .slot .nm { position: absolute; left: 0; right: 0; bottom: 1px; text-align: center; font-size: 7.5px; letter-spacing: .5px; color: #b6a89c; }
+  .slot.on { border-color: var(--ember); box-shadow: 0 0 0 1px rgba(255,138,60,.4), 0 0 18px rgba(255,90,30,.25); }
+  #help { position: absolute; left: 18px; bottom: 14px; font-size: 9.5px; letter-spacing: .35px; color: #9d8f86; line-height: 1.55; white-space: nowrap; }
+  #help b { color: #d8c6b7; font-weight: 600; }
+  #muteTag { position: absolute; right: 18px; bottom: 18px; font-size: 10px; letter-spacing: 1px; color: #8f8279; }
+  #prompt { position: absolute; left: 50%; bottom: 132px; transform: translateX(-50%); font-size: 12px; letter-spacing: 1.2px; color: #ffe1bb; background: rgba(12,9,16,.8); border: 1px solid rgba(255,138,60,.35); padding: 6px 12px; border-radius: 5px; opacity: 0; transition: opacity .15s; white-space: nowrap; }
+  #prompt b { color: var(--ember); }
+  #toast { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); font-size: 13px; letter-spacing: 1.6px; color: #ffe4bd; opacity: 0; transition: opacity .3s; text-align: center; }
+  #toast.show { opacity: 1; }
+  #hitFlash { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(255,40,10,0) 40%, rgba(255,30,0,.45) 100%); opacity: 0; transition: opacity .18s; }
+  #overlay, #pause, #win, #dead { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; }
+  #overlay { display: flex; background: radial-gradient(ellipse at 50% 42%, rgba(52, 26, 20, .55), rgba(3,2,6,.93) 62%, #030206 100%); z-index: 20; cursor: pointer; }
+  #overlay .card { max-width: 860px; padding: 10px 26px; }
+  #overlay .eyebrow { font-size: 10px; letter-spacing: 5px; color: #ff9a5c; margin-bottom: 14px; }
+  #overlay h1 { margin: 0; font-size: 62px; letter-spacing: 13px; font-weight: 800; color: #ffe2bd; line-height: 1; text-shadow: 0 0 34px rgba(255, 92, 30, .55), 0 0 3px #000; }
+  #overlay h1 span { color: var(--ember); }
+  #overlay .line { width: 220px; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,138,60,.8), transparent); margin: 18px auto 16px; }
+  #overlay .lede { font-size: 13px; line-height: 1.7; color: #c9b6a7; max-width: 620px; margin: 0 auto; }
+  #overlay .cols { display: flex; gap: 26px; justify-content: center; margin: 22px auto 6px; max-width: 800px; }
+  #overlay .col { flex: 1; text-align: left; font-size: 10.5px; line-height: 1.7; color: #a99a90; border-left: 1px solid rgba(255,138,60,.22); padding-left: 14px; }
+  #overlay .col b { display: block; color: #ffc99a; letter-spacing: 1.6px; font-size: 9.5px; margin-bottom: 4px; }
+  #overlay .cta { margin-top: 24px; display: inline-block; font-size: 12px; letter-spacing: 3px; color: #1a0d08; background: linear-gradient(180deg, #ffb066, #ff6a2a); padding: 11px 26px; border-radius: 4px; font-weight: 700; box-shadow: 0 0 30px rgba(255,90,30,.4); }
+  #overlay .fine { margin-top: 14px; font-size: 9.5px; letter-spacing: 1.8px; color: #7f7068; }
+  #pause { background: rgba(4,3,8,.82); z-index: 19; }
+  #pause .card, #win .card, #dead .card { padding: 26px 34px; border: 1px solid rgba(255,138,60,.3); background: rgba(12,9,16,.9); border-radius: 8px; min-width: 440px; }
+  #pause h2, #win h2, #dead h2 { margin: 0 0 8px; font-size: 26px; letter-spacing: 5px; color: #ffd7ae; }
+  #pause p, #win p, #dead p { font-size: 11.5px; line-height: 1.8; color: #b3a396; margin: 0; letter-spacing: .8px; }
+  #win { background: radial-gradient(ellipse at center, rgba(255,140,50,.22), rgba(3,2,6,.9) 70%); z-index: 21; }
+  #win h2 { color: #ffdfae; font-size: 34px; text-shadow: 0 0 30px rgba(255,140,40,.7); }
+  #win .tally { margin: 14px 0 4px; font-size: 12px; letter-spacing: 1.4px; color: #ffc98d; }
+  #dead { background: radial-gradient(ellipse at center, rgba(150,20,10,.28), rgba(3,2,6,.9) 70%); z-index: 21; }
+  #dead h2 { color: #ff9a6a; }
+  .btn { display: inline-block; margin-top: 18px; cursor: pointer; pointer-events: auto; font-size: 11px; letter-spacing: 2.4px; color: #1a0d08; background: linear-gradient(180deg, #ffb066, #ff6a2a); padding: 10px 22px; border-radius: 4px; font-weight: 700; }
+  .btn.ghost { background: transparent; color: #ffc99a; border: 1px solid rgba(255,138,60,.5); margin-left: 10px; }
+  .hidden { display: none !important; }
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Tidebound: a tidal voxel archipelago"></canvas>
-<div id="ui"></div>
-<script type="module" src="./src/main.js"></script>
+<canvas id="view"></canvas>
+<div id="hud">
+  <div id="brand" class="panel">
+    <div class="word">EMBER<b>DEEP</b></div>
+    <div class="sub">A TIDAL VOXEL DELVE</div>
+    <div class="bar"><span class="tag">LIFE</span><span class="track"><span id="healthFill" class="fill"></span></span><span class="val" id="healthVal">100</span></div>
+    <div class="bar"><span class="tag">HEAT</span><span class="track"><span id="heatFill" class="fill"></span></span><span class="val" id="heatVal">0</span></div>
+  </div>
+  <div id="stats" class="panel">
+    <div class="row"><span class="k">GLOW CRYSTALS</span><span class="v"><i id="crystalCount">0</i></span></div>
+    <div class="row"><span class="k">EMBER SHARDS</span><span class="v"><b id="shardCount">0</b> / 12</span></div>
+    <div class="row"><span class="k">PICK</span><span class="v" id="pickTier">I · ASH PICK</span></div>
+    <div class="row"><span class="k">DEPTH</span><span class="v" id="depthText">0 m</span></div>
+    <div id="tideWrap">
+      <div class="row" style="margin-bottom:4px"><span class="k">LAVA TIDE</span><span class="v" id="tideState">RISING</span></div>
+      <div id="tideBar"><span id="tideFill"></span><span class="peak"></span></div>
+      <div id="tideText"><span id="tideLevel">LOW MARK</span><span id="tideNext">PEAK IN <b>--</b></span></div>
+    </div>
+  </div>
+  <div id="cross"><span class="h"></span><span class="v"></span><span class="dot"></span></div>
+  <svg id="ring" viewBox="0 0 46 46"><circle cx="23" cy="23" r="18" stroke-dasharray="113.1" stroke-dashoffset="113.1"></circle></svg>
+  <div id="prompt"></div>
+  <div id="toast"></div>
+  <div id="hotbar" class="panel"></div>
+        <div id="help"><b>WASD</b> move · <b>SPACE</b> jump · <b>SHIFT</b> sprint · <b>LMB</b> mine · <b>RMB</b> place · <b>E</b> interact · <b>F</b> lantern · <b>M</b> mute</div>
+  <div id="muteTag">SOUND ON</div>
+  <div id="hitFlash"></div>
+</div>
+<div id="overlay">
+  <div class="card">
+    <div class="eyebrow">MAKE·FUN · MAKE MINECRAFT · ROUND 11</div>
+    <h1>EMBER<span>DEEP</span></h1>
+    <div class="line"></div>
+    <p class="lede">The cavern breathes. Every forty-five seconds the lava tide climbs the deep and swallows the low tunnels. Mine glow-crystals, feed the forge at camp, gather twelve ember shards and climb the altar to wake the Ember Heart.</p>
+    <div class="cols">
+      <div class="col"><b>THE DELVE</b>WASD to move, mouse to look.<br>Hold left mouse to mine.<br>Right mouse places the selected block.<br>1–6 pick basalt, stone, emberstone, obsidian, crystal or ashbrick.</div>
+      <div class="col"><b>THE TIDE</b>Lava rises on a 45 second sine.<br>Watch the tide gauge, keep to high ground.<br>Heat 100 collapses you back to camp.<br>Crystal light cools you; lava cooks you.</div>
+      <div class="col"><b>THE GOAL</b>Spend 10 crystals at the camp forge<br>for a faster pick (three tiers).<br>Find 12 ember shards in the deep.<br>Light the Heart above the lava altar.</div>
+    </div>
+    <div class="cta">CLICK TO DELVE</div>
+    <div class="fine">PROCEDURAL ART &amp; SOUND · ONE FIXED WORLD · NO TWO TIDES ALIKE</div>
+  </div>
+</div>
+<div id="pause"><div class="card"><h2>PAUSED</h2><p>The tide waits for no delver, but it can wait for you.<br><br>Click resume to return to the dark.</p><span class="btn" id="resumeBtn">RESUME</span><span class="btn ghost" id="pauseRestart">RESTART WORLD</span></div></div>
+<div id="win"><div class="card"><h2>THE EMBER HEART BURNS</h2><p>Twelve shards set into the altar. The cavern wakes, and the tide pulls back from your camp for the first time in an age.</p><div class="tally" id="winTally">12 / 12 SHARDS · 0 CRYSTALS · PICK III</div><span class="btn" id="winRestart">DELVE AGAIN</span></div></div>
+<div id="dead"><div class="card"><h2 id="deadTitle">THE HEAT TOOK YOU</h2><p id="deadText">You wake at camp, crystals still in your pack. The tide keeps its rhythm.</p><span class="btn" id="deadRespawn">RESPAWN AT CAMP</span><span class="btn ghost" id="deadRestart">RESTART WORLD</span></div></div>
+<script type="module" src="./src/app.js"></script>
 </body>
 </html>
