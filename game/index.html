@@ -3,143 +3,67 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tidebound — a tidal voxel archipelago</title>
-<link rel="icon" href="data:,">
+<title>Tidebound</title>
 <style>
-  :root {
-    --ink: #061a22;
-    --paper: #f4efe3;
-    --sea: #8fd8d0;
-    --gold: #ffd27a;
-    --panel: rgba(6, 26, 34, 0.55);
-    --line: rgba(255, 255, 255, 0.16);
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #08171d; }
-  body {
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-    color: var(--paper);
-    -webkit-font-smoothing: antialiased;
-  }
-  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
-  #ui { position: fixed; inset: 0; pointer-events: none; user-select: none; }
-
-  #tint {
-    position: absolute; inset: 0;
-    background: rgba(0, 0, 0, 0);
-    transition: background 0.4s ease;
-  }
-  #tint.under { background: rgba(10, 66, 94, 0.55); }
-
-  .panel {
-    position: absolute;
-    background: rgba(6, 26, 34, 0.9);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 9px 12px;
-  }
-  .label { font-size: 9.5px; letter-spacing: 0.22em; color: var(--sea); }
-  .row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-  .row b { font-size: 15px; font-variant-numeric: tabular-nums; }
-  .row.small { margin-top: 4px; font-size: 10px; opacity: 0.7; letter-spacing: 0.08em; }
-  .row.small b { font-size: 11px; }
-
-  #pearls { top: 14px; left: 14px; width: 168px; }
-  #tide { top: 14px; right: 14px; width: 180px; }
-  #tide-gauge {
-    position: relative; height: 46px; margin: 7px 0 5px;
-    border-radius: 5px; overflow: hidden;
-    background: linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0.03));
-    border: 1px solid rgba(255,255,255,0.12);
-  }
-  #tide-fill {
-    position: absolute; left: 0; right: 0; bottom: 0; height: 0%;
-    background: linear-gradient(180deg, #7fe0dc, #2b8fa8 70%, #186a86);
-    transition: height 0.12s linear;
-  }
-  #tide-gauge i { position: absolute; left: 0; right: 0; height: 1px; background: rgba(255,255,255,0.22); }
-  #tide-low { bottom: 0; }
-  #tide-high { top: 0; }
-  #tide-arrow { font-size: 10px; }
-  #tide-arrow.up { color: #8fe6c8; }
-  #tide-arrow.down { color: #ffab8f; }
-
-  #timer {
-    position: absolute; top: 16px; left: 50%; transform: translateX(-50%);
-    font-size: 12px; letter-spacing: 0.28em; opacity: 0.65; font-variant-numeric: tabular-nums;
-  }
-
-  #air-wrap { bottom: 104px; left: 14px; width: 168px; opacity: 0; transition: opacity 0.25s; padding: 8px 10px; }
-  #air-track { height: 8px; margin-top: 6px; border-radius: 4px; background: rgba(255,255,255,0.12); overflow: hidden; }
-  #air-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #7fe0dc, #bff3ef); transition: width 0.1s linear; }
-  #air-fill.low { background: linear-gradient(90deg, #ff7a5c, #ffb08f); }
-
-  #hotbar { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); display: flex; gap: 7px; }
-  .slot {
-    position: relative; width: 68px; height: 66px;
-    background: rgba(5, 25, 33, 0.92);
-    border: 1px solid rgba(255,255,255,0.16);
-    border-radius: 9px;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  }
-  .slot i { width: 20px; height: 20px; border-radius: 4px; display: block; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.25); }
-  .slot .key { position: absolute; top: 4px; left: 6px; font-size: 9px; opacity: 0.55; }
-  .slot .name { font-size: 8.5px; letter-spacing: 0.02em; opacity: 0.68; }
-  .slot .count { position: absolute; right: 7px; bottom: 4px; font-size: 13px; font-weight: 700; }
-  .slot.active { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(255,210,122,0.45), 0 0 16px rgba(255,210,122,0.18); }
-
-  #crosshair { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%); }
-  #crosshair::before, #crosshair::after {
-    content: ""; position: absolute; background: rgba(255,255,255,0.82); border-radius: 1px;
-  }
-  #crosshair::before { left: 50%; top: 0; width: 1.5px; height: 100%; transform: translateX(-50%); }
-  #crosshair::after { top: 50%; left: 0; height: 1.5px; width: 100%; transform: translateY(-50%); }
-
-  #prompt {
-    position: absolute; bottom: 104px; left: 50%; transform: translateX(-50%);
-    font-size: 12px; letter-spacing: 0.05em;
-    background: rgba(4, 20, 27, 0.62); border: 1px solid var(--line); border-radius: 20px;
-    padding: 6px 14px; white-space: nowrap;
-  }
-  #prompt:empty { display: none; }
-  #toast {
-    position: absolute; top: 86px; left: 50%; transform: translateX(-50%);
-    font-size: 16px; font-weight: 700; letter-spacing: 0.04em; color: var(--gold);
-    text-shadow: 0 2px 14px rgba(0,0,0,0.7); white-space: nowrap;
-  }
-  #toast:empty { display: none; }
-  #help { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); font-size: 10px; opacity: 0.45; white-space: nowrap; }
-  #lockhint { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); font-size: 12px; letter-spacing: 0.12em; opacity: 0; color: var(--sea); transition: opacity 0.3s; }
-
-  #screen {
-    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-    transition: opacity 0.25s ease;
-  }
-  #screen.hidden { opacity: 0; visibility: hidden; }
-  #screen.show { opacity: 1; visibility: visible; }
-  #screen.left { justify-content: flex-start; padding-left: 64px; }
-  .card {
-    max-width: 640px; padding: 22px 28px 20px;
-    background: rgba(5, 23, 31, 0.94);
-    border: 1px solid var(--line); border-radius: 14px;
-    box-shadow: 0 24px 70px rgba(0,0,0,0.35);
-  }
-  .eyebrow { font-size: 10px; letter-spacing: 0.32em; text-transform: uppercase; color: var(--sea); opacity: 0.9; }
-  h1 { margin: 4px 0 8px; font-size: 46px; line-height: 1; font-weight: 800; letter-spacing: 0.02em; }
-  .title h1 { font-size: 66px; letter-spacing: 0.14em; color: #fdf6e6; text-shadow: 0 0 34px rgba(255,210,122,0.22); }
-  .win h1 { color: var(--gold); }
-  .lede { margin: 6px 0 0; font-size: 13px; line-height: 1.55; opacity: 0.82; max-width: 540px; }
-  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; margin: 14px 0 2px; font-size: 11px; opacity: 0.72; }
-  .controls b { color: var(--gold); font-weight: 600; }
-  .cta { margin-top: 14px; font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold); }
-  .foot { margin-top: 10px; font-size: 10.5px; opacity: 0.5; }
-  .stats { display: flex; gap: 18px; margin-top: 10px; font-size: 12px; opacity: 0.85; font-variant-numeric: tabular-nums; }
-  .stats span { border-left: 1px solid rgba(255,255,255,0.2); padding-left: 12px; }
-  .stats span:first-child { border: 0; padding-left: 0; color: var(--gold); }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #11141b; font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; touch-action: none; }
+  #ui { position: fixed; inset: 0; pointer-events: none; color: #f0e7d3; }
+  #ui:not(.playing) #hotbar, #ui:not(.playing) #help, #ui:not(.playing) #crosshair,
+  #ui:not(.playing) #prompt, #ui:not(.playing) #toast, #ui:not(.playing) #timer,
+  #ui:not(.playing) #air-wrap, #ui:not(.playing) #pearls { opacity: 0; }
+  #ui .panel { position: absolute; background: rgba(10, 16, 24, 0.55); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 8px 10px; backdrop-filter: blur(2px); }
+  #pearls { top: 12px; left: 12px; min-width: 118px; }
+  #tide { top: 12px; right: 12px; min-width: 150px; }
+  #timer { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: rgba(10, 16, 24, 0.55); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 6px 14px; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
+  #air-wrap { top: 78px; left: 12px; min-width: 118px; }
+  #crosshair { position: absolute; top: 50%; left: 50%; width: 14px; height: 14px; transform: translate(-50%, -50%); }
+  #crosshair::before, #crosshair::after { content: ''; position: absolute; background: rgba(255, 255, 255, 0.85); }
+  #crosshair::before { left: 6px; top: 0; width: 2px; height: 14px; }
+  #crosshair::after { top: 6px; left: 0; width: 14px; height: 2px; }
+  #prompt { position: absolute; bottom: 118px; left: 50%; transform: translateX(-50%); background: rgba(10, 16, 24, 0.6); padding: 6px 12px; border-radius: 8px; font-size: 14px; }
+  #toast { position: absolute; bottom: 150px; left: 50%; transform: translateX(-50%); background: rgba(10, 16, 24, 0.7); padding: 6px 12px; border-radius: 8px; font-size: 14px; color: #ffe7a0; }
+  #hotbar { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
+  .slot { width: 58px; height: 58px; background: rgba(10, 16, 24, 0.6); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 8px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; }
+  .slot.active { border-color: #ffe7a0; box-shadow: 0 0 0 2px rgba(255, 231, 160, 0.4); }
+  .slot .key { position: absolute; top: 2px; left: 4px; font-size: 10px; opacity: 0.7; }
+  .slot i { width: 18px; height: 18px; border-radius: 3px; margin: 2px 0; }
+  .slot .count { font-size: 12px; font-weight: bold; }
+  #help { position: absolute; bottom: 86px; left: 50%; transform: translateX(-50%); font-size: 11px; opacity: 0.7; white-space: nowrap; }
+  #lockhint { position: absolute; bottom: 118px; right: 16px; font-size: 12px; opacity: 0; transition: opacity 0.2s; }
+  .row { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+  .row.small { font-size: 11px; opacity: 0.8; margin-top: 2px; }
+  .label { font-size: 10px; letter-spacing: 1.5px; opacity: 0.75; }
+  #tide-gauge { position: relative; height: 6px; background: rgba(255, 255, 255, 0.1); border-radius: 3px; margin: 6px 0 4px; overflow: hidden; }
+  #tide-fill { position: absolute; bottom: 0; left: 0; right: 0; height: 40%; background: linear-gradient(to top, #3a7ca5, #7ec8e3); }
+  #tide-low, #tide-high { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #fff; top: -1px; }
+  #tide-low { left: -2px; }
+  #tide-high { right: -2px; }
+  #air-track { width: 100px; height: 6px; background: rgba(255, 255, 255, 0.1); border-radius: 3px; overflow: hidden; }
+  #air-fill { height: 100%; width: 100%; background: #7ec8e3; transition: width 0.1s; }
+  #air-fill.low { background: #e2745f; }
+  #tint { position: fixed; inset: 0; pointer-events: none; }
+  #tint.under { background: rgba(20, 60, 90, 0.25); }
+  #screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  #screen.hidden { display: none; }
+  #screen.show { pointer-events: auto; }
+  .card { background: rgba(8, 14, 22, 0.8); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 16px; padding: 22px 28px; max-width: 470px; text-align: center; color: #f0e7d3; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
+  #screen.left { justify-content: flex-start; padding-left: 90px; }
+  #screen.left .card { margin-left: 0; }
+  .card .eyebrow { font-size: 11px; letter-spacing: 3px; opacity: 0.65; text-transform: uppercase; margin-bottom: 8px; }
+  .card h1 { margin: 0 0 10px; font-size: 34px; letter-spacing: 2px; }
+  .card .lede { font-size: 13px; line-height: 1.45; opacity: 0.85; margin-bottom: 12px; }
+  .card .controls { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; margin: 8px 0 12px; font-size: 11px; opacity: 0.8; }
+  .card .cta { margin-top: 10px; font-size: 14px; color: #ffe7a0; letter-spacing: 1px; }
+  .card .foot { margin-top: 14px; font-size: 11px; opacity: 0.55; }
+  .card .stats { display: flex; gap: 14px; justify-content: center; margin: 12px 0; font-size: 13px; opacity: 0.85; }
+  .card.win h1 { color: #ffe7a0; }
+  .card.lost h1 { color: #e2745f; }
+  .up { color: #7ec8e3; }
+  .down { color: #e2745f; }
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Tidebound: a voxel archipelago where the sea rises and falls, and six pearls light a lighthouse"></canvas>
+<canvas id="game" aria-label="Tidebound: a tidal voxel archipelago"></canvas>
 <div id="ui"></div>
 <script type="module" src="./src/main.js"></script>
 </body>

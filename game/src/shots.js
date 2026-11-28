@@ -1,7 +1,7 @@
 // The four staged scenes behind ?shot=start|play|build|end: each one resets the archipelago, walks the
 // run to a chosen moment (which pearls are carried, where the tide stands, which blocks are built)
 // and stands the camera where the scene reads best. No randomness here: the same seed, the same frame.
-import { CORAL, PLAYER, STONE } from './config.js';
+import { CLAY, CORAL, PLAYER, SAND, STONE } from './config.js';
 import { MODE_LOST, MODE_PLAY, MODE_TITLE, MODE_WON } from './game.js';
 import { setTide } from './tide.js';
 
@@ -23,17 +23,13 @@ function offsetAim(game, yaw, pitch) {
   game.body.pitch += pitch;
 }
 
-function groundAt(game, x, z) {
-  return game.world.top(Math.floor(x), Math.floor(z)) + 1;
-}
-
 export function stageShot(name, game) {
   game.reset();
   game.setClockOverride(24.0);
   const f = game.world.features;
 
   if (name === 'play') {
-    // Low water: the tide pools are open and a pearl glows in the nearest of them.
+    // Low water: the tide pool is open, the flat around it shows, and a pearl glows in the basin.
     game.run.mode = MODE_PLAY;
     game.run.time = 96;
     game.run.pearls = 2;
@@ -41,15 +37,16 @@ export function stageShot(name, game) {
     game.run.inventory[CORAL] = 3;
     f.pearls[0].taken = true;
     f.pearls[1].taken = true;
-    setTide(game.tide, 41);
+    setTide(game.tide, 1.2); // just past low water: the pools are open and the flat is bare
     const pool = f.pools[0];
-    const eye = [pool.x, 20.56, pool.z + 9];
-    aim(game, eye, [pool.x, 11.6, pool.z]);
+    const eye = [pool.x + 2.5, 22.0, pool.z + 6.5];
+    aim(game, eye, [pool.x, 11.6, pool.z - 0.5]);
+    offsetAim(game, 0.03, 0.01);
     return;
   }
 
   if (name === 'build') {
-    // A stair of placed stone up the reef spire to the ledge pearl, at a rising tide.
+    // A stair of placed stone climbing the reef pillar to the ledge pearl, round high water.
     game.run.mode = MODE_PLAY;
     game.run.time = 158;
     game.run.pearls = 3;
@@ -58,16 +55,17 @@ export function stageShot(name, game) {
     game.run.built = 17;
     game.run.dug = 29;
     game.run.prompt = 'E — take the pearl';
-    const s = f.spire;
-    const stepY = s.y - 5;
-    for (let i = 0; i < 6; i += 1) {
-      game.world.set(s.x - 9 + i, stepY + i, s.z + 3, STONE);
-      game.world.set(s.x - 9 + i, stepY + i, s.z + 4, STONE);
+    const p = f.pillar;
+    const foot = p.y - 4; // four placed steps climb to the ledge
+    for (let i = 0; i < 4; i += 1) {
+      game.world.set(p.x - 4 + i, foot + i, p.z + 3, STONE);
+      if (i < 3) game.world.set(p.x - 4 + i, foot + i, p.z + 4, i % 2 === 0 ? SAND : CLAY);
     }
-    game.world.set(s.x - 2, stepY + 5, s.z + 3, STONE);
-    setTide(game.tide, 30);
-    const eye = [s.x - 12, stepY + 10.56, s.z + 13];
-    aim(game, eye, [s.x - 6, 21.5, s.z + 3]);
+    game.world.set(p.x - 5, foot - 1, p.z + 3, CLAY);
+    setTide(game.tide, 4);
+    const eye = [p.x + 4, p.y + 1.6, p.z + 9];
+    aim(game, eye, [p.x - 2, p.y - 0.5, p.z + 2]);
+    offsetAim(game, 0.0, 0.02);
     return;
   }
 
@@ -83,17 +81,17 @@ export function stageShot(name, game) {
     for (const pearl of f.pearls) pearl.taken = true;
     setTide(game.tide, 20);
     const lamp = f.lighthouse;
-    const eye = [lamp.x - 10, f.summit + 3.4, lamp.z + 13];
-    aim(game, eye, [lamp.x, lamp.y + 1.2, lamp.z]);
-    offsetAim(game, 0.3, 0.04);
+    const eye = [lamp.x - 17, lamp.y + 3.5, lamp.z + 19];
+    aim(game, eye, [lamp.x - 2, lamp.y - 1.5, lamp.z]);
+    offsetAim(game, -0.02, 0.04);
     return;
   }
 
-  // start (or an unknown shot name): the title over the island, seen from the water.
+  // start (or an unknown shot name): the whole island from the water, title card to the left.
   game.run.mode = MODE_TITLE;
   setTide(game.tide, 15);
   const shrine = f.shrine;
-  const eye = [shrine.x + 26, f.summit + 1.5, shrine.z + 30];
-  aim(game, eye, [shrine.x + 2, shrine.y + 6, shrine.z]);
-  offsetAim(game, 0.34, 0.06);
+  const eye = [shrine.x + 19, f.summit + 8, shrine.z + 25];
+  aim(game, eye, [shrine.x - 2, shrine.y + 1, shrine.z - 3]);
+  offsetAim(game, -0.08, 0.02);
 }

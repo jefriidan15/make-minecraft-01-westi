@@ -127,6 +127,7 @@ export function createHud(root) {
   function update(game, locked) {
     const { run, tide } = game;
     const playing = run.mode === MODE_PLAY;
+    root.classList.toggle('playing', playing);
     el.pearlCount.textContent = `${run.pearls} / ${PEARLS_NEEDED}`;
     el.shrineCount.textContent = `${run.placed} / ${PEARLS_NEEDED}`;
     el.timer.textContent = mmss(run.time);

@@ -1,6 +1,6 @@
 [
-  { "name": "01-start.png", "query": "?shot=start&seed=20261128" },
-  { "name": "02-play.png", "query": "?shot=play&seed=20261128" },
-  { "name": "03-build.png", "query": "?shot=build&seed=20261128" },
-  { "name": "04-end.png", "query": "?shot=end&seed=20261128" }
+  { "name": "01-start.png", "query": "?shot=start&seed=7" },
+  { "name": "02-play.png", "query": "?shot=play&seed=7" },
+  { "name": "03-build.png", "query": "?shot=build&seed=7" },
+  { "name": "04-end.png", "query": "?shot=end&seed=7" }
 ]

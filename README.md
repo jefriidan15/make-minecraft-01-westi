@@ -4,27 +4,47 @@
 
 # Tidebound
 
-Tidebound is a first-person voxel sandbox on a procedurally generated archipelago — and the sea itself is the twist. Every ~45 seconds the tide turns: low ground floods at high tide and drains at low tide, pearl beds and coral are only exposed when the water drops, and the flooded grotto is swimmable at high tide and walkable at low tide.
+A small voxel sandbox on a tidal archipelago. The sea climbs the beach and slips away again every
+forty-six seconds, so the same island is a different place at each mark: at low water the tidal flats
+and the tide pools open up, and at high water the grotto floods and the reef ledge goes under.
 
-## What you're playing
+Six pearls are scattered across that cycle — two on the beaches, two in the tide pools, one inside the
+flooded stone grotto, and one on a reef pillar whose ledge sits five blocks over the sand, higher than
+a jump. Carry them back to the beacon shrine on the summit, one at a time, and the lighthouse lights.
 
-Several sand islands joined by shallow flats, with clay, coral, stone and wood blocks, palm trees, shells on the beach, tide pools, and one flooded grotto under the tallest island. A tide gauge on the HUD counts down to the next turn and sounds a low horn a few seconds before the water moves.
-
-## Rules
-
-- **Mine and place blocks.** Carve, bridge, and build your way up — one pearl sits on a high ledge that only block-placing can reach.
-- **Collect six pearls** — two on the beaches, two in tide pools that are only reachable at low tide, one in the grotto, one on the high ledge. Carry them to the beacon shrine (the stone ring on the tallest island) and place them there to light the lighthouse: that is the win.
-- **Don't drown.** Underwater your air meter drains; if it hits zero you lose. Fall out of the world and you lose too.
-- **R restarts.** Immediately. No confirm dialog, no loading screen.
+Everything is generated from one seed: terrain, shrine and its terraced summit, tide pools, grotto,
+reef pillar, palms and the pearls. No assets, no libraries — the renderer is raw WebGL, the mesher and
+physics are hand-written, and the surf, wind and bells are synthesized with WebAudio.
 
 ## Controls
 
-Pointer-lock mouse look, WASD move, Space jump, LMB mine, RMB place, 1–5 hotbar (sand, clay, coral, wood, stone), E pick up a pearl / place pearls at the shrine, Esc pause. All sounds are synthesized with WebAudio — waves, mine thock, place thunk, pearl chime, tide horn, splash, win fanfare. No audio files, no external assets, no libraries.
+| Input | Action |
+| --- | --- |
+| `W A S D` | walk, and swim while you are in the water |
+| mouse | look |
+| `Space` | jump; hold it to rise in the water |
+| `LMB` | mine the block under the crosshair |
+| `RMB` | place the held block against the face you are looking at |
+| `1`–`5` | sand, clay, coral, palm wood, reef stone |
+| `E` | take a pearl / set a pearl in the shrine |
+| `Esc` | pause |
+| `R` | start another tide |
+
+Pearls have to be carried one at a time, and a pearl only comes free at the right water mark: the pool
+pearls sit under the sea at high tide, the grotto pearl sits in a room that floods, and the ledge pearl
+needs a stair of placed blocks to reach at all.
 
 ## Running it
 
-```bash
-node serve.ts
+```sh
+node serve.ts            # serves game/ at http://127.0.0.1:8080
 ```
 
-Then open the printed address in desktop Chrome. `?seed=N` fixes the world seed; `?shot=start|play|build|end` stages the four screenshot scenes.
+Open the page and click to cast off. The game also understands `?seed=<number>` for a different
+archipelago, and `?shot=start|play|build|end&seed=7` for the staged scenes the four screenshots in
+`screenshots/` were captured from (they set `window.__shotReady` when the frame is composed).
+
+## Hand-in layout
+
+`main.ts` copies `game/` and `screenshots/` into the output directory and writes `dossier.json` from
+them; `vendor/makefun-game.ts` is the competition's own dossier builder, kept unchanged.

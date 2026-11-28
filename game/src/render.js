@@ -99,8 +99,8 @@ void main() {
   }
   col += vGlow * (0.55 + 0.1 * sin(uTime * 2.0)) * vec3(1.0, 0.7, 0.3);
   float d = length(vWorld - uCam);
-  float fog = smoothstep(48.0, 104.0, d);
-  col = mix(col, vec3(0.62, 0.77, 0.82), fog * 0.72);
+  float fog = smoothstep(104.0, 178.0, d);
+  col = mix(col, vec3(0.62, 0.77, 0.82), fog * 0.7);
   col = floor(col * 44.0 + 0.5) / 44.0;
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -131,8 +131,8 @@ void main() {
   vec3 col = mix(shallow, deep, clamp(d / 72.0, 0.0, 1.0));
   float sp = pow(max(0.0, sin(vWorld.x * 1.7 + uTime * 1.4) * cos(vWorld.z * 1.9 - uTime * 1.1)), 22.0);
   col += vec3(0.85, 0.95, 0.92) * sp * 0.35;
-  float fog = smoothstep(52.0, 108.0, d);
-  col = mix(col, vec3(0.62, 0.78, 0.83), fog * 0.8);
+  float fog = smoothstep(112.0, 186.0, d);
+  col = mix(col, vec3(0.62, 0.78, 0.83), fog * 0.75);
   col = floor(col * 44.0 + 0.5) / 44.0;
   gl_FragColor = vec4(col, 0.80);
 }`;
@@ -375,10 +375,10 @@ export function createRenderer(canvas) {
     gl.uniform1f(glow.u.uAlpha, run.won ? 1.0 : 0.35);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     if (run.won) {
-      gl.uniform3f(glow.u.uCenter, lamp.x, lamp.y + 8, lamp.z);
-      gl.uniform2f(glow.u.uSize, 4.5, 14.0);
-      gl.uniform3f(glow.u.uColor, 1.0, 0.88, 0.58);
-      gl.uniform1f(glow.u.uAlpha, 0.42);
+      gl.uniform3f(glow.u.uCenter, lamp.x, lamp.y + 6, lamp.z);
+      gl.uniform2f(glow.u.uSize, 2.2, 8.0);
+      gl.uniform3f(glow.u.uColor, 1.0, 0.82, 0.46);
+      gl.uniform1f(glow.u.uAlpha, 0.22);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     gl.disableVertexAttribArray(glow.a.aQuad);

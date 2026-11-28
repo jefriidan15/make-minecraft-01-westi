@@ -1,7 +1,8 @@
 // The archipelago itself: a seeded height field of several sand islands over shallow tidal flats,
-// filled with sand, clay, reef stone and coral; two tide pools; a flooded stone grotto; a spire with a
-// high ledge; the summit shrine and its lighthouse; palms, shells and the six pearls. Also the voxel
-// read/write a run needs: solid tests, the block under the sky, a raycast for mining and placing.
+// filled with sand, clay, reef stone and coral; two tide pools; a flooded stone grotto; a reef pillar
+// whose ledge pearl wants a stair built up to it; the summit shrine and its lighthouse; palms, shells
+// and the six pearls. Also the voxel read/write a run needs: solid tests, the block under the sky and
+// a raycast for mining and placing.
 import {
   AIR, BEACON, BLOCKS, CLAY, CORAL, DEEPROCK, EMBER, LEAF, PEARLBED, SAND, SEA, SHELL, STONE, WOOD, WORLD,
 } from './config.js';
@@ -14,6 +15,9 @@ const ISLANDS = [
   { cx: 76, cz: 23, r: 13, peak: 6.2 },
   { cx: 24, cz: 22, r: 9.5, peak: 3.6 },
 ];
+
+/** The four neighbours a cell is checked against when it has to be flat. */
+const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 export const CHUNK = WORLD.chunk;
 
@@ -32,7 +36,7 @@ export function createWorld(seed) {
     lighthouse: { x: 0, y: 0, z: 0, top: 0 },
     pools: [],
     grotto: { x: 0, y: 0, z: 0, floor: 0 },
-    spire: { x: 0, y: 0, z: 0 },
+    pillar: { x: 0, y: 0, z: 0 },
     spawn: { x: 0, y: 0, z: 0, yaw: 0 },
     summit: 0,
   };
@@ -55,6 +59,8 @@ export function createWorld(seed) {
     for (let y = sy - 1; y >= 0; y -= 1) if (BLOCKS[get(x, y, z)].solid) return y;
     return 0;
   }
+  /** A column whose highest block sits under the low mark: a tidal flat. */
+  const wet = (x, z) => top(x, z) < SEA.low;
 
   function islandHeight(x, z) {
     let h = 8.9 + fbm(x * 0.055, z * 0.055, 3) * 2.0;
@@ -100,22 +106,28 @@ export function createWorld(seed) {
     }
   }
 
-  /** A flat beach cell of the given heights near a point, searching outward. */
-  function flatSpot(cx, cz, minH, maxH, radius = 14) {
-    for (let r = 0; r <= radius; r += 1) {
-      for (let a = 0; a < 24; a += 1) {
-        const angle = (a / 24) * Math.PI * 2;
-        const x = Math.round(cx + Math.cos(angle) * r);
-        const z = Math.round(cz + Math.sin(angle) * r);
-        if (x < 3 || z < 3 || x >= sx - 3 || z >= sz - 3) continue;
+  /**
+   * Find the flattest cell that passes `accept`, scoring every candidate with `score` and taking the
+   * best. Scanning in a fixed order with a strict `>` keeps the same seed on the same islands.
+   */
+  function findSpot(accept, score) {
+    let best = null;
+    let bestScore = -Infinity;
+    for (let z = 4; z < sz - 4; z += 1) {
+      for (let x = 4; x < sx - 4; x += 1) {
         const h = top(x, z);
-        if (h < minH || h > maxH) continue;
+        if (!accept(x, z, h)) continue;
         let flat = true;
-        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (Math.abs(top(x + dx, z + dz) - h) > 1) flat = false;
-        if (flat) return { x, z, h };
+        for (const [dx, dz] of NEIGHBOURS) if (Math.abs(top(x + dx, z + dz) - h) > 1) flat = false;
+        if (!flat) continue;
+        const value = score(x, z, h);
+        if (value > bestScore) {
+          bestScore = value;
+          best = { x, z, h };
+        }
       }
     }
-    return null;
+    return best;
   }
 
   /** Cut a shallow basin into the sand: dry at low tide, deep enough to swim in at high tide. */
@@ -189,31 +201,27 @@ export function createWorld(seed) {
         set(x, f - 1, z, SAND);
       }
     }
-    features.grotto = { x: cx, z: cz, floor: f };
+    features.grotto = { x: cx, y: f + 1, z: cz, floor: f };
     heights[cz * sx + cx] = f;
     return f;
   }
 
-  /** A reef-stone spire with a ledge five blocks above the reef: the pearl up there wants building up to. */
-  function buildSpire(cx, cz) {
-    const base = top(cx, cz);
+  /**
+   * A reef-stone pillar out on the tidal flat: its ledge sits five blocks over the sand, higher than a
+   * jump, so the pearl on top has to be reached on a stair of placed blocks.
+   */
+  function buildPillar(cx, cz) {
+    const base = top(cx, cz); // a wet flat, about 9
     const platform = base + 5;
-    for (let dz = -2; dz <= 2; dz += 1) {
-      for (let dx = -2; dx <= 2; dx += 1) {
-        const d = Math.max(Math.abs(dx), Math.abs(dz));
-        const x = cx + dx;
-        const z = cz + dz;
-        if (d <= 1) {
-          for (let y = base + 1; y <= platform; y += 1) set(x, y, z, STONE);
-        }
-        if (d <= 2) {
-          set(x, platform, z, STONE);
-          set(x, platform - 1, z, d === 1 ? STONE : CLAY);
-        }
+    for (let y = base + 1; y <= platform; y += 1) set(cx, y, cz, STONE);
+    for (let dz = -1; dz <= 1; dz += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        set(cx + dx, platform, cz + dz, STONE);
+        set(cx + dx, platform - 1, cz + dz, Math.abs(dx) + Math.abs(dz) === 2 ? CLAY : STONE);
       }
     }
-    set(cx, platform + 1, cz, CORAL);
-    features.spire = { x: cx, y: platform, z: cz };
+    set(cx + 1, platform + 1, cz + 1, CORAL);
+    features.pillar = { x: cx, y: platform, z: cz };
     return platform;
   }
 
@@ -226,11 +234,35 @@ export function createWorld(seed) {
         const x = cx + dx;
         const z = cz + dz;
         const d = Math.hypot(dx, dz);
-        for (let y = summit - 1; y <= summit; y += 1) set(x, y, z, y === summit ? (d <= 5.4 ? BEACON : CLAY) : STONE);
+        // Close any air under the plaza so no edge of it hangs over the hillside, without raising the
+        // natural slope into a wall the swimmer cannot walk up.
+        for (let y = summit - 9; y < summit; y += 1) {
+          if (get(x, y, z) === AIR) set(x, y, z, STONE);
+        }
+        set(x, summit, z, d <= 5.4 ? BEACON : CLAY);
         for (let y = summit + 1; y <= summit + 13; y += 1) set(x, y, z, AIR);
         heights[z * sx + x] = summit;
       }
     }
+    // Terraced steps down the summit, one block per ring, so the plaza can be walked up from the shore
+    // instead of needing a stair of placed blocks: the build is for the reef ledge, not for the shrine.
+    for (let d = 8; d <= 13; d += 1) {
+      const target = summit - (d - 7);
+      for (let dz = -d; dz <= d; dz += 1) {
+        for (let dx = -d; dx <= d; dx += 1) {
+          if (Math.round(Math.hypot(dx, dz)) !== d) continue;
+          const x = cx + dx;
+          const z = cz + dz;
+          if (x < 1 || z < 1 || x >= sx - 1 || z >= sz - 1) continue;
+          const natural = top(x, z);
+          if (natural > target) for (let y = target + 1; y <= natural; y += 1) set(x, y, z, AIR);
+          else for (let y = natural + 1; y <= target; y += 1) set(x, y, z, STONE);
+          set(x, target, z, CLAY);
+          heights[z * sx + x] = target;
+        }
+      }
+    }
+
     // A ring of short shrine pillars around the altar, with a gap on the seaward side.
     for (let i = 0; i < 8; i += 1) {
       const a = (i / 8) * Math.PI * 2 + 0.2;
@@ -243,8 +275,8 @@ export function createWorld(seed) {
     set(cx, summit + 2, cz, EMBER);
 
     // The lighthouse: a banded stone tower, a wide gallery, and a glowing lamp room under a roof.
-    const lx = cx + 6;
-    const lz = cz - 4;
+    const lx = cx + 4;
+    const lz = cz - 3;
     const baseY = summit + 1;
     for (let y = baseY; y <= baseY + 7; y += 1) {
       for (let dz = -1; dz <= 1; dz += 1) {
@@ -270,7 +302,7 @@ export function createWorld(seed) {
     const height = 4 + Math.floor(rng() * 3);
     const leanX = rng() < 0.5 ? 1 : -1;
     let tx = x;
-    let tz = z;
+    const tz = z;
     for (let i = 0; i < height; i += 1) {
       if (i === Math.floor(height / 2)) tx += leanX;
       set(tx, base + i, tz, WOOD);
@@ -291,13 +323,15 @@ export function createWorld(seed) {
   /** Whether a point is far enough from every feature that a palm will not grow through it. */
   function clearOfFeatures(x, z, pad) {
     for (const p of features.pearls) if (Math.hypot(p.x - x, p.z - z) < pad) return false;
-    for (const p of features.pools) if (Math.hypot(p.x - x, p.z - z) < pad + 3) return false;
+    for (const p of features.pools) if (Math.hypot(p.x - x, p.z - z) < pad + 8) return false;
     const g = features.grotto;
-    if (Math.hypot(g.x - x, g.z - z) < pad + 6) return false;
-    const s = features.spire;
-    if (Math.hypot(s.x - x, s.z - z) < pad + 3) return false;
+    if (Math.hypot(g.x - x, g.z - z) < pad + 7) return false;
+    const pillar = features.pillar;
+    if (Math.hypot(pillar.x - x, pillar.z - z) < pad + 3) return false;
     const sh = features.shrine;
     if (Math.hypot(sh.x - x, sh.z - z) < pad + 6) return false;
+    const sp = features.spawn;
+    if (Math.hypot(sp.x - x, sp.z - z) < pad + 1) return false;
     return true;
   }
 
@@ -310,39 +344,73 @@ export function createWorld(seed) {
 
     fillTerrain();
 
-    // Two tide pools on the middle island and on the north-east one.
-    const poolA = flatSpot(21, 70, 11, 13, 12) ?? { x: 21, z: 62 };
-    const floorA = carvePool(poolA.x, poolA.z);
-    const poolB = flatSpot(76, 23, 11, 13, 12) ?? { x: 70, z: 24 };
-    const floorB = carvePool(poolB.x, poolB.z);
-
-    // The grotto on the tall island's seaward flank, its mouth turned out to sea.
-    const grottoSpot = flatSpot(50, 48, 11, 13, 26) ?? { x: 40, z: 66 };
-    let mouth = Math.atan2(grottoSpot.z - 48, grottoSpot.x - 50);
-    if (!Number.isFinite(mouth)) mouth = 0;
-    const grottoFloor = buildGrotto(grottoSpot.x, grottoSpot.z, mouth);
-
-    // The spire on the tall island's high ground.
-    const spireSpot = flatSpot(50, 48, 15, 19, 12) ?? { x: 55, z: 52 };
-    const ledge = buildSpire(spireSpot.x, spireSpot.z);
-
-    // The shrine on the summit of the tall island.
-    let cx = 50;
-    let cz = 48;
-    let best = 0;
+    // The shrine on the highest ground of the tall island.
+    let sx0 = 50;
+    let sz0 = 48;
+    let high = 0;
     for (let dz = -8; dz <= 8; dz += 1) {
       for (let dx = -8; dx <= 8; dx += 1) {
-        const h = top(cx + dx, cz + dz);
-        if (h > best) {
-          best = h;
-          cx = 50 + dx;
-          cz = 48 + dz;
+        const h = top(sx0 + dx, sz0 + dz);
+        if (h > high) {
+          high = h;
+          sx0 = 50 + dx;
+          sz0 = 48 + dz;
         }
       }
     }
-    buildShrine(cx, cz);
+    const sir = { x: sx0, z: sz0, h: high };
+    const distanceToSummit = (x, z) => Math.hypot(x - sir.x, z - sir.z);
+    buildShrine(sx0, sz0);
+    const summit = features.summit;
 
-    // Palms on the dry sand, kept clear of the shrine, pools, grotto and spire.
+    // Two tide pools on the middle island and on the north-east one.
+    const poolA = findSpot(
+      (x, z, h) => h >= 11 && h <= 13 && Math.hypot(x - 21, z - 70) < 6,
+      (x, z) => -Math.hypot(x - 21, z - 70),
+    ) ?? { x: 21, z: 64 };
+    const floorA = carvePool(poolA.x, poolA.z);
+    const poolB = findSpot(
+      (x, z, h) => h >= 11 && h <= 13 && Math.hypot(x - 76, z - 23) < 6,
+      (x, z) => -Math.hypot(x - 76, z - 23),
+    ) ?? { x: 70, z: 24 };
+    const floorB = carvePool(poolB.x, poolB.z);
+
+    // The grotto on the tall island's shore, its mouth turned out toward open water.
+    const grottoSpot = findSpot(
+      (x, z, h) => h >= 11 && h <= 13 && distanceToSummit(x, z) > 15 && distanceToSummit(x, z) < 23,
+      (x, z) => {
+        const d = distanceToSummit(x, z);
+        const ox = Math.round(((x - sir.x) / d) * 5);
+        const oz = Math.round(((z - sir.z) / d) * 5);
+        return -Math.abs(d - 19) + (wet(x + ox, z + oz) ? 6 : 0);
+      },
+    ) ?? { x: sir.x - 16, z: sir.z + 10 };
+    let mouth = Math.atan2(grottoSpot.z - sir.z, grottoSpot.x - sir.x);
+    if (!Number.isFinite(mouth)) mouth = 0;
+    const grottoFloor = buildGrotto(grottoSpot.x, grottoSpot.z, mouth);
+
+    // The reef pillar out on the flat: the ledge pearl above it is a build, not a walk.
+    const pillarSpot = findSpot(
+      (x, z, h) => h >= 8 && h <= 10 && distanceToSummit(x, z) > 13 && distanceToSummit(x, z) < 22 &&
+        Math.hypot(x - features.grotto.x, z - features.grotto.z) > 9,
+      (x, z) => -Math.abs(distanceToSummit(x, z) - 17),
+    ) ?? { x: sir.x - 13, z: sir.z + 13 };
+    const ledge = buildPillar(pillarSpot.x, pillarSpot.z);
+
+    // Where the player wakes up: dry sand on the tall island, off to one side of the shrine.
+    const spawnSpot = findSpot(
+      (x, z, h) => h >= 12 && h <= 13 && distanceToSummit(x, z) > 12 && distanceToSummit(x, z) < 19 &&
+        Math.hypot(x - features.grotto.x, z - features.grotto.z) > 9,
+      (x, z) => -Math.abs(distanceToSummit(x, z) - 16),
+    ) ?? { x: sir.x, z: sir.z + 16 };
+    features.spawn = {
+      x: spawnSpot.x + 0.5,
+      y: top(spawnSpot.x, spawnSpot.z) + 1.02,
+      z: spawnSpot.z + 0.5,
+      yaw: Math.atan2(spawnSpot.x - sir.x, spawnSpot.z - sir.z) + Math.PI,
+    };
+
+    // Palms on the dry sand, kept clear of the shrine, pools, grotto, pillar and spawn.
     let palms = 0;
     for (let z = 4; z < sz - 4 && palms < 34; z += 2) {
       for (let x = 4; x < sx - 4 && palms < 34; x += 2) {
@@ -369,23 +437,26 @@ export function createWorld(seed) {
     }
 
     // The six pearls: two on the beaches, two in the tide pools, one in the grotto, one on the ledge.
-    const beachA = flatSpot(50, 48, 12, 13, 20) ?? { x: 60, z: 60, h: 13 };
+    const beachA = findSpot(
+      (x, z, h) => h >= 12 && h <= 13 && distanceToSummit(x, z) > 11 && distanceToSummit(x, z) < 20 &&
+        Math.hypot(x - features.spawn.x, z - features.spawn.z) > 8 &&
+        Math.hypot(x - features.grotto.x, z - features.grotto.z) > 7 &&
+        Math.hypot(x - features.pillar.x, z - features.pillar.z) > 6,
+      (x, z) => -Math.abs(distanceToSummit(x, z) - 14),
+    ) ?? { x: sir.x + 14, z: sir.z };
+    const beachB = findSpot(
+      (x, z, h) => h >= 12 && h <= 13 && Math.hypot(x - 76, z - 23) < 11 &&
+        Math.hypot(x - features.pools[1].x, z - features.pools[1].z) > 6,
+      (x, z) => -Math.hypot(x - 76, z - 23),
+    ) ?? { x: 82, z: 28 };
+
     addPearl(beachA.x, top(beachA.x, beachA.z) + 1, beachA.z, 'beach');
-    const beachB = flatSpot(76, 23, 12, 13, 12) ?? { x: 80, z: 28, h: 13 };
     addPearl(beachB.x, top(beachB.x, beachB.z) + 1, beachB.z, 'beach');
     addPearl(features.pools[0].x, floorA + 1, features.pools[0].z, 'pool');
     addPearl(features.pools[1].x, floorB + 1, features.pools[1].z, 'pool');
     addPearl(features.grotto.x, grottoFloor + 1, features.grotto.z, 'grotto');
-    addPearl(features.spire.x, ledge + 1, features.spire.z, 'ledge');
+    addPearl(features.pillar.x, ledge + 1, features.pillar.z, 'ledge');
 
-    // The player starts on the tall island's beach looking out over the tidal flats.
-    const spawn = flatSpot(50, 48, 12, 13, 22) ?? { x: 50, z: 68, h: 13 };
-    features.spawn = {
-      x: spawn.x + 0.5,
-      y: top(spawn.x, spawn.z) + 1.02,
-      z: spawn.z + 0.5,
-      yaw: Math.atan2(spawn.x - 50, spawn.z - 48) + Math.PI,
-    };
     return features;
   }
 
